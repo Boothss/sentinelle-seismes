@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SENTINELLE — Séismes &amp; Tsunamis</title>
+<meta name="description" content="Séismes mondiaux USGS et bulletins tsunami NOAA en direct, en français.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#080D1A">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Séismes">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080D1A;--panel:#0E1626;--panel2:#111D33;--line:#1E2C47;--txt:#E6EDF7;--mut:#8FA3BF;--org:#F97316;--red:#EF4444;--amb:#F59E0B;--yel:#EAB308;--grn:#22C55E;--blu:#38BDF8}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:"Space Grotesk",system-ui,sans-serif}
+.mono{font-family:"JetBrains Mono",monospace}
+header{position:sticky;top:0;z-index:1200;background:rgba(8,13,26,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 14px calc(10px + env(safe-area-inset-top))}
+.hrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.logo{width:34px;height:34px;border-radius:8px}
+h1{font-size:17px;margin:0;letter-spacing:.04em}
+h1 small{display:block;font-size:10px;color:var(--mut);letter-spacing:.18em;font-weight:500}
+.live{margin-left:auto;font-size:11px;color:var(--grn);border:1px solid var(--grn);border-radius:20px;padding:3px 9px}
+.live.off{color:var(--red);border-color:var(--red)}
+button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-family:inherit;font-size:13px;cursor:pointer}
+button.on{border-color:var(--org);color:var(--org)}
+.counters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 14px 4px}
+.counter{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 6px;text-align:center}
+.counter b{font-size:22px;display:block}
+.counter span{font-size:10px;color:var(--mut);letter-spacing:.06em;text-transform:uppercase}
+#map{height:46dvh;min-height:300px;margin:10px 14px;border:1px solid var(--line);border-radius:14px;z-index:1}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;padding:2px 14px 10px;align-items:center}
+.toolbar .sep{flex:1}
+select,input[type=search]{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-family:inherit;font-size:13px}
+input[type=search]{flex:1;min-width:140px}
+section{margin:0 14px 14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+section h2{margin:0 0 8px;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut)}
+.big{display:flex;gap:12px;align-items:center}
+.big .mag{font-size:34px;font-weight:700;color:var(--red)}
+.item{border-top:1px solid var(--line);padding:9px 2px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.item:first-child{border-top:none}
+.badge{min-width:52px;text-align:center;font-weight:700;border-radius:8px;padding:5px 4px;font-size:14px;color:#0B0F14}
+.item .pl{flex:1;min-width:0}
+.item .pl b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .pl span{font-size:11px;color:var(--mut)}
+.tag{font-size:10px;border:1px solid var(--line);border-radius:10px;padding:2px 6px;color:var(--mut);white-space:nowrap}
+.tag.tsu{color:var(--blu);border-color:var(--blu)}
+.bars{display:flex;gap:8px;align-items:flex-end;height:90px;padding-top:6px}
+.bar{flex:1;text-align:center;font-size:10px;color:var(--mut)}
+.bar i{display:block;margin:0 auto 4px;width:70%;border-radius:4px 4px 0 0}
+.bul{border-left:4px solid var(--blu);padding:8px 10px;margin:8px 0;background:var(--panel2);border-radius:0 10px 10px 0}
+.bul.warning{border-color:var(--red)} .bul.advisory,.bul.watch,.bul.threat{border-color:var(--amb)}
+.bul b{font-size:14px}.bul p{margin:4px 0;font-size:12px;color:var(--mut)}
+a{color:var(--blu)}
+footer{padding:6px 14px calc(16px + env(safe-area-inset-bottom));color:var(--mut);font-size:11px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--mut);padding:0 14px 8px}
+.legend i{width:11px;height:11px;border-radius:50%;display:inline-block;vertical-align:-1px;margin-right:4px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));background:var(--panel2);border:1px solid var(--org);border-radius:10px;padding:9px 14px;font-size:13px;display:none;z-index:2000;max-width:92vw;text-align:center}
+.offline{background:#3A1414;border:1px solid var(--red);border-radius:10px;padding:8px 11px;margin:10px 14px 0;font-size:12px;display:none}
+@media(min-width:1024px){.wrap{display:grid;grid-template-columns:1fr 420px;gap:0 6px;align-items:start}#map{height:72dvh;position:sticky;top:76px}}
+.leaflet-popup-content{font-family:"Space Grotesk",sans-serif;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <img class="logo" src="icon-192.png" alt="">
+    <h1>SENTINELLE<small>SÉISMES &amp; TSUNAMIS — USGS / NOAA</small></h1>
+    <span class="live" id="netstate">● En ligne</span>
+    <button id="btn-refresh" type="button">↻ Actualiser</button>
+  </div>
+  <div class="mono" id="updated" style="font-size:11px;color:var(--mut);margin-top:5px">Chargement…</div>
+</header>
+
+<div class="offline" id="offlinebar">⚠️ Hors-ligne — dernières données reçues à <span id="offlinetime">—</span>. Reconnectez-vous pour actualiser.</div>
+
+<div class="counters">
+  <div class="counter"><b id="c24">–</b><span>Séismes 24 h</span></div>
+  <div class="counter"><b id="c5" style="color:var(--amb)">–</b><span>M 5 et +</span></div>
+  <div class="counter"><b id="c6" style="color:var(--red)">–</b><span>M 6 et +</span></div>
+  <div class="counter"><b id="ctsu" style="color:var(--blu)">–</b><span>Risques tsunami</span></div>
+</div>
+
+<div class="wrap">
+  <div>
+    <div id="map"></div>
+    <div class="legend">
+      <span><i style="background:#22C55E"></i>&lt; 4,5</span>
+      <span><i style="background:#EAB308"></i>4,5 – 5,4</span>
+      <span><i style="background:#F97316"></i>5,5 – 6,4</span>
+      <span><i style="background:#EF4444"></i>6,5 et +</span>
+      <span>🌊 drapeau tsunami USGS</span>
+      <span>🔥 incendies NASA (si activés)</span>
+    </div>
+    <div class="toolbar">
+      <button type="button" data-win="24" class="on">24 h</button>
+      <button type="button" data-win="168">7 jours</button>
+      <select id="minmag" aria-label="Magnitude minimale">
+        <option value="2.5">M ≥ 2,5</option>
+        <option value="4.5" selected>M ≥ 4,5</option>
+        <option value="5.5">M ≥ 5,5</option>
+        <option value="6.5">M ≥ 6,5</option>
+      </select>
+      <button type="button" id="btn-fires">🔥 Incendies NASA</button>
+      <span class="sep"></span>
+      <span class="mono" id="shown" style="font-size:11px;color:var(--mut)"></span>
+    </div>
+  </div>
+
+  <div>
+    <section>
+      <h2>🌊 Bulletins tsunami NOAA</h2>
+      <div id="tsunami"><p style="color:var(--mut);font-size:13px;margin:0">Chargement des bulletins…</p></div>
+      <p style="font-size:11px;color:var(--mut);margin:8px 0 0">Centres NTWC (Alaska) et PTWC (Pacifique). Un séisme marqué 🌊 porte le drapeau tsunami de l'USGS ; un séisme sous-marin M 6,5+ peu profond est signalé « risque tsunami possible » — ce n'est pas un bulletin officiel.</p>
+    </section>
+
+    <section>
+      <h2>🏆 Plus fort de la semaine</h2>
+      <div class="big" id="strongest"><span style="color:var(--mut)">Chargement…</span></div>
+    </section>
+
+    <section>
+      <h2>📋 Séismes</h2>
+      <div class="toolbar" style="padding:0 0 8px">
+        <input type="search" id="q" placeholder="Rechercher un lieu (ex. Japon, Alaska…)">
+        <select id="sort" aria-label="Tri">
+          <option value="recent">Plus récents</option>
+          <option value="strong">Plus forts</option>
+        </select>
+      </div>
+      <div id="list"><p style="color:var(--mut);font-size:13px">Chargement…</p></div>
+    </section>
+
+    <section>
+      <h2>📊 Statistiques (7 jours)</h2>
+      <div class="bars" id="bars"></div>
+      <p class="mono" id="statsline" style="font-size:11px;color:var(--mut)"></p>
+    </section>
+
+    <section>
+      <h2>ℹ️ À propos</h2>
+      <p style="font-size:12px;color:var(--mut);margin:0">Données : USGS Earthquake Hazards Program (flux GeoJSON M2.5+ semaine), bulletins tsunami NOAA/NWS via tsunami.gov, incendies NASA EONET. Carte © Esri, HERE, Garmin, OpenStreetMap contributors.<br><br>Service non officiel, à titre d'information : en cas de séisme ressenti ou d'alerte tsunami, suivez les consignes des autorités locales. Les e-mails d'alerte de votre sentinelle GitHub continuent en arrière-plan. Version 1.0.0 — 12 décembre 2026.</p>
+    </section>
+  </div>
+</div>
+
+<footer>SENTINELLE — Séismes &amp; Tsunamis · données USGS / NOAA / NASA · actualisation automatique toutes les 5 minutes</footer>
+<div id="toast"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fmtMag = m => (Math.round(m*10)/10).toFixed(1).replace(".", ",");
+const fmtTime = t => new Date(t).toLocaleString("fr-FR", {day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit"});
+const ago = t => { const s = Math.max(0,(Date.now()-t)/1000); if (s<3600) return "il y a " + Math.max(1,Math.round(s/60)) + " min"; if (s<86400) return "il y a " + Math.round(s/3600) + " h"; return "il y a " + Math.round(s/86400) + " j"; };
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none", 4200); }
+
+const map = L.map("map", {worldCopyJump:true}).setView([22, 10], 2);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom:16, attribution:"Esri, HERE, Garmin, © OpenStreetMap contributors"}).addTo(map);
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}", {maxZoom:16}).addTo(map);
+const quakeLayer = L.layerGroup().addTo(map);
+const fireLayer = L.layerGroup();
+let firesOn = false;
+
+function magColor(m){ return m>=6.5 ? "#EF4444" : m>=5.5 ? "#F97316" : m>=4.5 ? "#EAB308" : "#22C55E"; }
+function magRadius(m){ return Math.max(4, Math.min(26, 3 + Math.pow(Math.max(0,m-2), 1.7))); }
+function isTsuRisk(q){ return q.tsunami === 1 || (q.mag >= 6.5 && q.depth <= 70); }
+
+let quakes = [], winH = 24, lastOk = null;
+
+function visible(){
+  const minM = parseFloat($("minmag").value);
+  const since = Date.now() - winH*3600*1000;
+  const q = $("q").value.trim().toLowerCase();
+  let v = quakes.filter(x => x.mag >= minM && x.time >= since && (!q || x.place.toLowerCase().includes(q)));
+  v.sort($("sort").value === "strong" ? (a,b)=>b.mag-a.mag : (a,b)=>b.time-a.time);
+  return v;
+}
+
+function popupHtml(q){
+  return "<b>M " + fmtMag(q.mag) + " — " + esc(q.place) + "</b><br>" +
+    "🕐 " + fmtTime(q.time) + " (" + ago(q.time) + ")<br>" +
+    "⬇️ Profondeur : " + Math.round(q.depth) + " km<br>" +
+    (q.tsunami===1 ? "🌊 Drapeau tsunami USGS : oui<br>" : isTsuRisk(q) ? "🌊 Risque tsunami possible (fort et peu profond)<br>" : "Tsunami : non signalé<br>") +
+    (q.alert ? "Niveau d'alerte USGS : " + esc(q.alert) + "<br>" : "") +
+    (q.felt ? "Ressenti par " + q.felt + " personnes (DYFI)<br>" : "") +
+    '<a href="' + esc(q.url) + '" target="_blank" rel="noopener">Fiche USGS ↗</a>';
+}
+
+function render(){
+  const v = visible();
+  quakeLayer.clearLayers();
+  for (const q of v){
+    L.circleMarker([q.lat, q.lon], {radius: magRadius(q.mag), color: magColor(q.mag), weight:1.5, fillColor: magColor(q.mag), fillOpacity:.45})
+      .bindPopup(popupHtml(q)).addTo(quakeLayer);
+    if (isTsuRisk(q)){
+      L.marker([q.lat, q.lon], {icon: L.divIcon({className:"", html:'<span style="font-size:15px">🌊</span>', iconSize:[18,18], iconAnchor:[9,9]})})
+        .bindPopup(popupHtml(q)).addTo(quakeLayer);
+    }
+  }
+  $("shown").textContent = v.length + " séisme(s) affiché(s)";
+
+  // Compteurs (sur l'ensemble des données, fenêtre 24 h / semaine)
+  const d24 = quakes.filter(x => x.time >= Date.now()-864e5);
+  $("c24").textContent = d24.length;
+  $("c5").textContent = d24.filter(x=>x.mag>=5).length;
+  $("c6").textContent = d24.filter(x=>x.mag>=6).length;
+  $("ctsu").textContent = d24.filter(isTsuRisk).length;
+
+  // Plus fort de la semaine
+  const top = [...quakes].sort((a,b)=>b.mag-a.mag)[0];
+  $("strongest").innerHTML = top ?
+    '<div class="mag">M ' + fmtMag(top.mag) + '</div><div><b>' + esc(top.place) + '</b><br><span style="color:var(--mut);font-size:12px">' + fmtTime(top.time) + " · " + ago(top.time) + " · profondeur " + Math.round(top.depth) + ' km</span><br><a href="' + esc(top.url) + '" target="_blank" rel="noopener">Fiche USGS ↗</a></div>'
+    : "Aucune donnée.";
+
+  // Liste
+  $("list").innerHTML = v.length ? v.slice(0, 80).map((q,i) =>
+    '<div class="item" data-i="' + i + '"><span class="badge" style="background:' + magColor(q.mag) + '">' + fmtMag(q.mag) + '</span>' +
+    '<span class="pl"><b>' + esc(q.place) + '</b><span>' + fmtTime(q.time) + " · " + ago(q.time) + " · " + Math.round(q.depth) + " km</span></span>" +
+    (isTsuRisk(q) ? '<span class="tag tsu">🌊 tsunami</span>' : "") + "</div>"
+  ).join("") : '<p style="color:var(--mut);font-size:13px">Aucun séisme dans ces critères.</p>';
+  document.querySelectorAll(".item").forEach(el => el.onclick = () => {
+    const q = v[+el.dataset.i];
+    map.flyTo([q.lat, q.lon], Math.max(map.getZoom(), 5));
+    L.popup().setLatLng([q.lat, q.lon]).setContent(popupHtml(q)).openOn(map);
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  // Statistiques par tranche
+  const bands = [["2,5–4,4",2.5,4.5],["4,5–5,4",4.5,5.5],["5,5–6,4",5.5,6.5],["6,5+",6.5,99]];
+  const counts = bands.map(b => quakes.filter(x=>x.mag>=b[1]&&x.mag<b[2]).length);
+  const max = Math.max(1, ...counts);
+  $("bars").innerHTML = bands.map((b,i) =>
+    '<div class="bar"><i style="height:' + Math.max(4, counts[i]/max*62) + 'px;background:' + magColor(b[1]) + '"></i>' + counts[i] + "<br>" + b[0] + "</div>"
+  ).join("");
+  $("statsline").textContent = quakes.length + " séismes M2.5+ sur 7 jours · " + quakes.filter(isTsuRisk).length + " avec risque tsunami";
+}
+
+async function loadQuakes(){
+  const urls = ["/api/quakes", "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_week.geojson"];
+  let data = null;
+  for (const u of urls){
+    try { const r = await fetch(u); if (r.ok){ data = await r.json(); break; } } catch(e){}
+  }
+  if (!data || !data.features) throw new Error("flux USGS indisponible");
+  quakes = data.features.map(f => ({
+    id: f.id, mag: f.properties.mag ?? 0, place: f.properties.place || "Lieu inconnu",
+    time: f.properties.time, url: f.properties.url, tsunami: f.properties.tsunami,
+    alert: f.properties.alert, felt: f.properties.felt,
+    lon: f.geometry.coordinates[0], lat: f.geometry.coordinates[1], depth: f.geometry.coordinates[2] ?? 0,
+  })).filter(q => Number.isFinite(q.lat) && Number.isFinite(q.lon));
+  lastOk = Date.now();
+  $("updated").textContent = "Mis à jour à " + new Date(lastOk).toLocaleTimeString("fr-FR") + " · source USGS";
+  $("offlinetime").textContent = new Date(lastOk).toLocaleTimeString("fr-FR");
+  render();
+}
+
+const LEVEL_FR = {warning:"🔴 Alerte tsunami", advisory:"🟠 Avis tsunami", watch:"🟠 Veille tsunami", threat:"🟠 Menace tsunami", information:"🔵 Information tsunami"};
+async function loadTsunami(){
+  try {
+    const r = await fetch("/api/tsunami");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    const recent = (d.bulletins||[]).filter(b => !b.updated || (Date.now() - new Date(b.updated).getTime()) < 7*864e5);
+    $("tsunami").innerHTML = recent.length ? recent.slice(0,6).map(b =>
+      '<div class="bul ' + b.level + '"><b>' + (LEVEL_FR[b.level]||"Bulletin") + " — " + esc(b.center) + "</b><br>" +
+      esc(b.title) + "<p>" + (b.updated ? fmtTime(new Date(b.updated).getTime()) + " · " : "") + esc(b.summary||"") + "</p>" +
+      (b.link ? '<a href="' + esc(b.link) + '" target="_blank" rel="noopener">Bulletin officiel ↗</a>' : "") + "</div>"
+    ).join("") : '<p style="color:var(--grn);font-size:13px;margin:0">✅ Aucun bulletin tsunami récent des centres NOAA.</p>';
+  } catch(e) {
+    $("tsunami").innerHTML = '<p style="color:var(--mut);font-size:13px;margin:0">Bulletins tsunami momentanément indisponibles — nouvel essai automatique.</p>';
+  }
+}
+
+async function loadFires(){
+  try {
+    const r = await fetch("https://eonet.gsfc.nasa.gov/api/v3/categories/wildfires?status=open&limit=200");
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const d = await r.json();
+    fireLayer.clearLayers();
+    let n = 0;
+    for (const ev of (d.events||[])){
+      const g = (ev.geometry||[]).filter(x=>x.type==="Point").pop();
+      if (!g) continue;
+      n++;
+      L.marker([g.coordinates[1], g.coordinates[0]], {icon: L.divIcon({className:"", html:'<span style="font-size:14px">🔥</span>', iconSize:[16,16], iconAnchor:[8,8]})})
+        .bindPopup("<b>🔥 " + esc(ev.title) + "</b><br>" + (g.magnitudeValue ? esc(g.magnitudeValue) + " " + esc(g.magnitudeUnit||"") + "<br>" : "") + '<a href="' + esc(ev.link) + '" target="_blank" rel="noopener">Fiche NASA EONET ↗</a>')
+        .addTo(fireLayer);
+    }
+    toast("🔥 " + n + " incendies NASA affichés");
+  } catch(e){ toast("Incendies NASA indisponibles pour le moment"); }
+}
+
+async function refresh(manual){
+  try { await loadQuakes(); if (manual) toast("Données USGS à jour"); }
+  catch(e){
+    $("updated").textContent = "Erreur de chargement — nouvel essai automatique";
+    if (manual) toast("Chargement impossible pour le moment — réessayez");
+  }
+  loadTsunami();
+}
+
+document.querySelectorAll("[data-win]").forEach(b => b.onclick = () => {
+  document.querySelectorAll("[data-win]").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on"); winH = +b.dataset.win; render();
+});
+$("minmag").onchange = render;
+$("sort").onchange = render;
+$("q").oninput = render;
+$("btn-refresh").onclick = () => refresh(true);
+$("btn-fires").onclick = () => {
+  firesOn = !firesOn;
+  $("btn-fires").classList.toggle("on", firesOn);
+  if (firesOn){ fireLayer.addTo(map); loadFires(); } else map.removeLayer(fireLayer);
+};
+
+function netUi(){
+  const on = navigator.onLine;
+  $("netstate").textContent = on ? "● En ligne" : "● Hors-ligne";
+  $("netstate").classList.toggle("off", !on);
+  $("offlinebar").style.display = on ? "none" : "block";
+  if (on) refresh(false);
+}
+addEventListener("online", netUi); addEventListener("offline", netUi);
+netUi();
+refresh(false);
+setInterval(() => { if (navigator.onLine) refresh(false); }, 300000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && navigator.onLine) refresh(false); });
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
